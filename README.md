@@ -2,7 +2,7 @@
 
 | Задание | Папка | Состояние |
 |---|---|---|
-| 1. Облачная ВМ | task1-cloud | cloud-init готов; требуется развёртывание ВМ |
+| 1. Облачная ВМ | task1-cloud | Развёрнуто: http://87.199.131.81/ |
 | 2. Docker + БД | task2-docker | Проверены API и сохранность после пересоздания контейнеров |
 | 3. Kubernetes | task3-k8s | Проверены 3 реплики, NodePort, восстановление pod |
 | 4. MSA | task4-msa | Проект и диаграммы готовы; требуется запись видео |
@@ -30,3 +30,4 @@ GitLab-конфигурация выполняет те же стадии и п�
 Официальная документация:
 - https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images
 - https://docs.gitlab.com/ci/docker/docker_in_docker/
+
