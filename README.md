@@ -1,33 +1,26 @@
 # Облачные и высокопроизводительные вычисления
 
+Шеребарин Михаил
+
 | Задание | Папка | Состояние |
 |---|---|---|
-| 1. Облачная ВМ | task1-cloud | Развёрнуто: http://87.199.131.81/ |
-| 2. Docker + БД | task2-docker | Проверены API и сохранность после пересоздания контейнеров |
-| 3. Kubernetes | task3-k8s | Проверены 3 реплики, NodePort, восстановление pod |
-| 4. MSA | task4-msa | Проект и диаграммы готовы; требуется запись видео |
-| 5. RabbitMQ | task5-rabbitmq | Проверены обработка, журнал и DLQ |
-| 6. CI/CD | .gitlab-ci.yml и .github/workflows/ci.yml | Анализ, тесты, публикация образов |
+| Облачная ВМ | task1-cloud | http://87.199.131.81/ |
+| Docker + PostgreSQL | task2-docker | Проверены API и сохранность данных |
+| Kubernetes | task3-k8s | Проверены 3 реплики, доступ через frontend, восстановление pod |
+| MSA | task4-msa | Проект, диаграммы и видеоотчёт готовы |
+| RabbitMQ | task5-rabbitmq | Проверены обработка, журнал и DLQ |
+| CI/CD | .gitlab-ci.yml | Все 5 jobs GitLab pipeline прошли успешно |
 
-Результаты запусков: https://github.com/neuraCollab/cloud-computing-homework/actions
+## Результаты CI/CD
 
-Все работы находятся в одном репозитории. Инструкции запуска — в README каждой папки.
-Фактические результаты локальной проверки 17.12.2026 находятся в verification.
+[Подробный отчёт и ссылки на все jobs](CI_RESULTS_RU.md).
 
-## CI/CD
-GitHub Actions запускает PostgreSQL, статический анализ Ruff, четыре интеграционных теста API и публикацию четырёх Docker-образов в GHCR. Тесты проверяют запись/чтение настоящей БД, пустой ввод, health endpoint и недоступность БД.
+[Успешный GitLab pipeline #3211180970](https://gitlab.com/neuraCollab/cloud-computing-homework/-/pipelines/3211180970).
 
-Образы после успешной публикации:
-- ghcr.io/neuracollab/cloud-homework-notes-app:latest
-- ghcr.io/neuracollab/cloud-homework-notes-db:latest
-- ghcr.io/neuracollab/cloud-homework-backend:latest
-- ghcr.io/neuracollab/cloud-homework-rabbitmq-worker:latest
+Статический анализ Ruff прошёл; 4 интеграционных теста прошли. Собраны и опубликованы notes-app, notes-db, backend и rabbitmq-worker в GitLab Container Registry с тегами latest и SHA коммита.
 
-Каждый образ также получает тег commit SHA.
+Пример: `docker pull registry.gitlab.com/neuracollab/cloud-computing-homework/notes-app:latest`
 
-GitLab-конфигурация выполняет те же стадии и публикует в GitLab Container Registry. Нужен Docker executor с privileged Docker-in-Docker и общим томом /certs/client для TLS. На GitLab pipeline не запускался: в этой сессии доступен аккаунт GitHub. Работу GitLab Runner следует проверить после импорта проекта.
+[GitHub Actions также прошёл успешно](https://github.com/neuraCollab/cloud-computing-homework/actions/runs/49973688834). Образы GitHub опубликованы в ghcr.io/neuracollab/cloud-homework-notes-app:latest и аналогично notes-db, backend, rabbitmq-worker.
 
-Официальная документация:
-- https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images
-- https://docs.gitlab.com/ci/docker/docker_in_docker/
-
+Инструкции запуска находятся в README каждого задания. Результаты локальных проверок находятся в verification.
