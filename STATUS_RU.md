@@ -2,16 +2,13 @@
 
 Шеребарин Михаил
 
-| Задание | Результат |
-|---|---|
-| Облачная ВМ | http://87.199.131.81/ — HTTP 200; /health — ok |
-| Docker + PostgreSQL | Создание и чтение заметок, сохранение данных после пересоздания контейнеров |
-| Kubernetes | 3 реплики backend, доступ через frontend, восстановление pod |
-| MSA | Описание архитектуры, пять диаграмм, видеоотчёт 9 мин 31 с |
-| RabbitMQ | Обработка сообщений, журнал результатов, ошибки в DLQ |
-| CI/CD | Ruff, 4 интеграционных теста, публикация четырёх образов через GitHub Actions |
+Все шесть заданий подготовлены. Облачная страница: http://87.199.131.81/
+Docker: API и постоянный том PostgreSQL проверены. Kubernetes: три реплики и восстановление pod проверены. RabbitMQ: обработка, журнал и DLQ проверены. MSA: описание, пять диаграмм и видеоотчёт 9 мин 31 с готовы.
 
-Репозиторий: https://github.com/neuraCollab/cloud-computing-homework
-Успешный запуск: https://github.com/neuraCollab/cloud-computing-homework/actions/runs/49973688834
+GitLab CI/CD успешно выполнен: статический анализ Ruff, 4 интеграционных теста и 4 задания сборки и публикации образов.
 
-GitLab: конфигурация .gitlab-ci.yml подготовлена; запуск на GitLab ещё не выполнен.
+[Pipeline #3211180970](https://gitlab.com/neuraCollab/cloud-computing-homework/-/pipelines/3211180970)
+
+[Подробные результаты и ссылки на jobs](CI_RESULTS_RU.md)
+
+[Успешный GitHub Actions](https://github.com/neuraCollab/cloud-computing-homework/actions/runs/49973688834)
