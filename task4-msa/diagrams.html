@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride-Hailing MSA Diagrams</title>
+<style>
+ body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0 auto;max-width:1200px;padding:16px 16px 48px;background:#fff;color:#1a1a1a}
+ h1{font-size:22px} h2{font-size:17px;margin-top:40px;border-bottom:1px solid #ddd;padding-bottom:6px}
+ .mermaid{background:#fff;overflow-x:auto}
+ @media (prefers-color-scheme: dark){body{background:#161616;color:#eee}h2{border-color:#444}.mermaid{background:#fff;border-radius:6px;padding:8px}}
+</style></head><body>
+<h1>Ride-Hailing Platform: MSA diagrams</h1>
+<section><h2>5.1 Container (component) diagram</h2><pre class="mermaid">flowchart TB
+    RA[&quot;Rider App&quot;]:::client
+    DA[&quot;Driver App&quot;]:::client
+    AD[&quot;Admin Web&quot;]:::client
+
+    GW[&quot;API Gateway / BFF&lt;br/&gt;authN, rate limit, routing&quot;]
+    RT[&quot;Realtime Gateway&lt;br/&gt;WebSocket&quot;]
+
+    subgraph CORE[&quot;Synchronous core services&quot;]
+        direction LR
+        ID[&quot;Identity&quot;]
+        US[&quot;User&quot;]
+        TR[&quot;Trip&lt;br/&gt;state machine + saga&quot;]
+        MA[&quot;Matching&quot;]
+        PR[&quot;Pricing&quot;]
+        PA[&quot;Payment&quot;]
+        LO[&quot;Location&quot;]
+    end
+
+    KAFKA[[&quot;Kafka event bus&quot;]]
+
+    subgraph ASYNC[&quot;Event consumers&quot;]
+        direction LR
+        NO[&quot;Notification&quot;]
+        RAT[&quot;Rating&quot;]
+        AN[&quot;Analytics pipeline&quot;]
+    end
+
+    subgraph DATA[&quot;Data stores&quot;]
+        direction LR
+        PG[(&quot;PostgreSQL&lt;br/&gt;one DB per service&quot;)]
+        RD[(&quot;Redis&lt;br/&gt;geo index, offers&quot;)]
+        LAKE[(&quot;S3 data lake +&lt;br/&gt;ClickHouse&quot;)]
+    end
+
+    PSP[&quot;Payment provider&quot;]:::ext
+    MAPS[&quot;Maps / ETA API&quot;]:::ext
+    PUSH[&quot;Push / SMS&quot;]:::ext
+
+    RA --&gt; GW
+    DA --&gt; GW
+    AD --&gt; GW
+    DA --&gt;|GPS every 4 s| LO
+    RT --&gt;|positions, status| RA
+
+    GW --&gt; ID
+    GW --&gt; US
+    GW --&gt; TR
+    GW --&gt; RAT
+    TR --&gt; MA
+    TR --&gt; PR
+    TR --&gt; PA
+    MA --&gt; LO
+
+    PA --&gt; PSP
+    PR --&gt; MAPS
+
+    CORE --&gt;|state| PG
+    LO --&gt; RD
+    MA --&gt; RD
+    CORE --&gt;|outbox events| KAFKA
+    KAFKA --&gt; RT
+    KAFKA --&gt; ASYNC
+    AN --&gt; LAKE
+    RAT --&gt; PG
+    NO --&gt; PUSH
+
+    classDef client fill:#e8f1ff,stroke:#3b6fd4
+    classDef ext fill:#f2f2f2,stroke:#888,stroke-dasharray: 4 3
+</pre></section>
+<section><h2>5.2 Sequence: request a ride and get matched</h2><pre class="mermaid">sequenceDiagram
+    autonumber
+    actor R as Rider App
+    participant G as API Gateway
+    participant T as Trip Service
+    participant P as Pricing
+    participant M as Matching
+    participant L as Location
+    actor D as Driver App
+    participant K as Kafka
+    participant RT as Realtime Gateway
+
+    R-&gt;&gt;G: POST /trips (pickup, dropoff, Idempotency-Key)
+    G-&gt;&gt;T: create trip (JWT validated)
+    T-&gt;&gt;P: estimate fare
+    P--&gt;&gt;T: fare range + surge
+    T-&gt;&gt;T: save Trip = REQUESTED + outbox event
+    T--&gt;&gt;R: 202 Accepted, tripId
+    T-&gt;&gt;M: find driver(tripId, pickup)
+    M-&gt;&gt;L: drivers near pickup (H3 ring search)
+    L--&gt;&gt;M: candidates sorted by ETA
+    M-&gt;&gt;D: offer (push, 15 s timeout)
+    alt driver accepts
+        D--&gt;&gt;M: accept
+        M-&gt;&gt;T: driver assigned
+        T-&gt;&gt;T: Trip = DRIVER_ASSIGNED
+        T-&gt;&gt;K: TripDriverAssigned
+        K-&gt;&gt;RT: event
+        RT--&gt;&gt;R: driver, car, ETA
+    else decline or timeout
+        M-&gt;&gt;L: next candidate
+    end
+    loop every 4 s while driver is en route
+        D-&gt;&gt;L: GPS update
+        L-&gt;&gt;K: DriverLocationUpdated
+        K-&gt;&gt;RT: event
+        RT--&gt;&gt;R: new position
+    end
+</pre></section>
+<section><h2>5.3 Trip lifecycle (state machine owned by Trip Service)</h2><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; REQUESTED
+    REQUESTED --&gt; SEARCHING: matching started
+    SEARCHING --&gt; DRIVER_ASSIGNED: driver accepted
+    SEARCHING --&gt; NO_DRIVERS: timeout, no candidates
+    DRIVER_ASSIGNED --&gt; DRIVER_ARRIVED
+    DRIVER_ASSIGNED --&gt; CANCELLED: rider or driver cancels
+    DRIVER_ARRIVED --&gt; IN_PROGRESS: trip started
+    DRIVER_ARRIVED --&gt; CANCELLED
+    IN_PROGRESS --&gt; COMPLETED: destination reached
+    COMPLETED --&gt; PAID: payment captured
+    COMPLETED --&gt; PAYMENT_FAILED: capture failed
+    PAYMENT_FAILED --&gt; PAID: retry succeeded
+    NO_DRIVERS --&gt; [*]
+    CANCELLED --&gt; [*]
+    PAID --&gt; [*]
+</pre></section>
+<section><h2>5.4 Sequence: trip completion saga (orchestration, no distributed transaction)</h2><pre class="mermaid">sequenceDiagram
+    autonumber
+    participant T as Trip Service (orchestrator)
+    participant PA as Payment Service
+    participant PSP as Payment Provider
+    participant K as Kafka
+    participant N as Notification
+    participant RA as Rating Service
+
+    T-&gt;&gt;T: Trip = COMPLETED, final fare, outbox event
+    T-&gt;&gt;PA: CapturePayment(tripId, amount, Idempotency-Key = tripId)
+    PA-&gt;&gt;PSP: capture (circuit breaker, retry, timeout)
+    alt success
+        PSP--&gt;&gt;PA: captured
+        PA-&gt;&gt;PA: ledger entry + outbox event
+        PA--&gt;&gt;T: PaymentCaptured
+        T-&gt;&gt;T: Trip = PAID
+        T-&gt;&gt;K: TripPaid
+        K-&gt;&gt;N: send receipt
+        K-&gt;&gt;RA: open rating window
+    else provider failure
+        PSP--xPA: error or timeout
+        PA--&gt;&gt;T: PaymentFailed
+        T-&gt;&gt;T: Trip = PAYMENT_FAILED
+        T-&gt;&gt;K: PaymentFailed
+        K-&gt;&gt;N: ask the rider to update the card
+        Note over T,PA: compensation: retry with backoff,&lt;br/&gt;block new rides until debt is settled
+    end
+</pre></section>
+<section><h2>5.5 Deployment view</h2><pre class="mermaid">flowchart TB
+    U[&quot;Mobile clients&quot;] --&gt; CDN[&quot;CDN / Global LB&lt;br/&gt;GeoDNS to nearest region&quot;]
+    CDN --&gt; R1
+    CDN --&gt; R2
+
+    subgraph R1[&quot;Region A, Kubernetes cluster&quot;]
+        direction TB
+        I1[&quot;Ingress + API Gateway&lt;br/&gt;autoscaled&quot;]
+        S1[&quot;Stateless services&lt;br/&gt;3+ replicas, HPA&lt;br/&gt;spread over 3 AZ&quot;]
+        W1[&quot;Realtime Gateway pods&lt;br/&gt;~50 k connections / pod&quot;]
+        K1[(&quot;Kafka&lt;br/&gt;3 brokers, RF=3&quot;)]
+        D1[(&quot;PostgreSQL&lt;br/&gt;primary + sync replica&quot;)]
+        C1[(&quot;Redis cluster&lt;br/&gt;sharded by H3 cell&quot;)]
+        I1 --&gt; S1
+        S1 --&gt; K1
+        S1 --&gt; D1
+        S1 --&gt; C1
+        K1 --&gt; W1
+    end
+
+    subgraph R2[&quot;Region B, same layout&quot;]
+        X2[&quot;...&quot;]
+    end
+
+    R1 &lt;--&gt;|async replication of users and ratings| R2
+    S1 --&gt; OBS[&quot;Observability&lt;br/&gt;Prometheus, Grafana, Loki, Tempo&quot;]
+</pre></section>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:false,theme:"default",securityLevel:"strict"});
+await mermaid.run();
+window.__done = document.querySelectorAll('.mermaid svg').length;
+</script>
+</body></html>

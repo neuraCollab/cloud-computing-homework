@@ -1,0 +1,14 @@
+# nginx config: accept external requests and forward them to the backend Service
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-nginx-conf
+data:
+  default.conf: |
+    server {
+      listen 80;
+      location / {
+        proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+      }
+    }

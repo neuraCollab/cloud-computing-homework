@@ -1,0 +1,11 @@
+NAME                            READY   STATUS        RESTARTS       AGE   IP           NODE                   NOMINATED NODE   READINESS GATES
+pod/backend-64978946d8-74ww8    1/1     Terminating   7 (19h ago)    39d   10.244.0.6   hw-k8s-control-plane   <none>           <none>
+pod/backend-64978946d8-77glj    1/1     Running       0              2s    10.244.0.9   hw-k8s-control-plane   <none>           <none>
+pod/backend-64978946d8-jhmqw    1/1     Running       7 (19h ago)    39d   10.244.0.4   hw-k8s-control-plane   <none>           <none>
+pod/backend-64978946d8-nxbnf    1/1     Running       7 (19h ago)    39d   10.244.0.3   hw-k8s-control-plane   <none>           <none>
+pod/frontend-74bc5dddc8-q7vft   1/1     Running       21 (19h ago)   39d   10.244.0.5   hw-k8s-control-plane   <none>           <none>
+
+NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE   SELECTOR
+service/backend      ClusterIP   10.96.139.52    <none>        8000/TCP       39d   app=backend
+service/frontend     NodePort    10.96.191.244   <none>        80:30080/TCP   39d   app=frontend
+service/kubernetes   ClusterIP   10.96.0.1       <none>        443/TCP        39d   <none>

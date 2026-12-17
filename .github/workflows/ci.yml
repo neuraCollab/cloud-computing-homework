@@ -1,0 +1,49 @@
+name: Test and publish
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: notes
+          POSTGRES_PASSWORD: notes
+          POSTGRES_DB: notes
+        ports: ['5432:5432']
+        options: --health-cmd 'pg_isready -U notes -d notes' --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r task2-docker/app/requirements.txt ruff==0.14.10
+      - run: ruff check --select E9,F63,F7,F82 task2-docker task3-k8s task5-rabbitmq tests
+      - run: python -m unittest discover -s tests -v
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {context: task2-docker/app, image: notes-app}
+          - {context: task2-docker/db, image: notes-db}
+          - {context: task3-k8s/backend, image: backend}
+          - {context: task5-rabbitmq, image: rabbitmq-worker}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ghcr.io/neuracollab/cloud-homework-${{ matrix.image }}:latest,ghcr.io/neuracollab/cloud-homework-${{ matrix.image }}:${{ github.sha }}

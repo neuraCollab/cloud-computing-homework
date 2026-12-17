@@ -1,0 +1,40 @@
+services:
+  db:
+    # Container 1: the database. Data lives in the named volume `pgdata`,
+    # so it survives container restarts and removal.
+    build: ./db
+    environment:
+      POSTGRES_USER: notes
+      POSTGRES_PASSWORD: notes
+      POSTGRES_DB: notes
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notes -d notes"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+
+  app:
+    # Container 2: the entry point (REST API) - the only published port (host 8080 by default; 8000 is often reserved on Windows).
+    build: ./app
+    environment:
+      DB_HOST: db
+      DB_NAME: notes
+      DB_USER: notes
+      DB_PASSWORD: notes
+    ports:
+      - "${APP_PORT:-8080}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+
+volumes:
+  pgdata:
+
+networks:
+  backend:

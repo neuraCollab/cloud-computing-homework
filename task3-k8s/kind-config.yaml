@@ -1,0 +1,11 @@
+# Local cluster. NodePort 30080 is mapped to host port 8081, so the frontend
+# is reachable from outside the cluster at http://localhost:8081
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: hw-k8s
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8081
+        protocol: TCP

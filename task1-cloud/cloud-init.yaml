@@ -1,0 +1,22 @@
+#cloud-config
+# User-data for a fresh Ubuntu VM: installs nginx and publishes a simple page
+# that shows the host name and the VM's own metadata. Paste it into the
+# "user data / cloud-init" field when creating the VM (works on Yandex Cloud,
+# VK Cloud, Cloud.ru, AWS, ...).
+package_update: true
+packages:
+  - nginx
+write_files:
+  - path: /var/www/html/index.html
+    permissions: "0644"
+    content: |
+      <!doctype html>
+      <html lang="ru"><head><meta charset="utf-8"><title>Cloud homework</title></head>
+      <body style="font-family:sans-serif;max-width:640px;margin:40px auto">
+        <h1>Привет из облака!</h1>
+        <p>Задание 1: базовая функциональность облака. Простое решение на виртуальной машине (nginx).</p>
+        <p>Хост: <b id="host"></b></p>
+        <script>document.getElementById('host').textContent = location.hostname;</script>
+      </body></html>
+runcmd:
+  - systemctl enable --now nginx

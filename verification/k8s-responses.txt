@@ -1,0 +1,8 @@
+{"message": "hello from backend", "pod": "backend-64978946d8-nxbnf", "path": "/hello"}
+{"message": "hello from backend", "pod": "backend-64978946d8-74ww8", "path": "/hello"}
+{"message": "hello from backend", "pod": "backend-64978946d8-jhmqw", "path": "/hello"}
+{"message": "hello from backend", "pod": "backend-64978946d8-74ww8", "path": "/hello"}
+{"message": "hello from backend", "pod": "backend-64978946d8-jhmqw", "path": "/hello"}
+{"message": "hello from backend", "pod": "backend-64978946d8-nxbnf", "path": "/hello"}
+{"message": "hello from backend", "pod": "backend-64978946d8-74ww8", "path": "/hello"}
+{"message": "hello from backend", "pod": "backend-64978946d8-jhmqw", "path": "/hello"}

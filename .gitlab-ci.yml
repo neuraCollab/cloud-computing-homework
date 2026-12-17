@@ -1,0 +1,41 @@
+stages: [test, publish]
+test:
+  stage: test
+  image: python:3.12-slim
+  services:
+    - name: postgres:16-alpine
+      alias: db
+  variables:
+    POSTGRES_USER: notes
+    POSTGRES_PASSWORD: notes
+    POSTGRES_DB: notes
+    DB_HOST: db
+  script:
+    - pip install -r task2-docker/app/requirements.txt ruff==0.14.10
+    - ruff check --select E9,F63,F7,F82 task2-docker task3-k8s task5-rabbitmq tests
+    - python -m unittest discover -s tests -v
+publish:
+  stage: publish
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: '1'
+    DOCKER_CERT_PATH: /certs/client
+  parallel:
+    matrix:
+      - CONTEXT: task2-docker/app
+        IMAGE: notes-app
+      - CONTEXT: task2-docker/db
+        IMAGE: notes-db
+      - CONTEXT: task3-k8s/backend
+        IMAGE: backend
+      - CONTEXT: task5-rabbitmq
+        IMAGE: rabbitmq-worker
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - docker build -t "$CI_REGISTRY_IMAGE/$IMAGE:$CI_COMMIT_SHA" -t "$CI_REGISTRY_IMAGE/$IMAGE:latest" "$CONTEXT"
+    - docker push "$CI_REGISTRY_IMAGE/$IMAGE:$CI_COMMIT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/$IMAGE:latest"

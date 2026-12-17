@@ -1,0 +1,33 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # management UI: http://localhost:15672 (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  producer:
+    build: .
+    command: ["python", "producer.py"]
+    environment:
+      RABBIT_HOST: rabbitmq
+      INTERVAL_SECONDS: "2"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  consumer:
+    build: .
+    command: ["python", "consumer.py"]
+    environment:
+      RABBIT_HOST: rabbitmq
+      LOG_FILE: /logs/results.log
+    volumes:
+      - ./logs:/logs      # results journal on the host: ./logs/results.log
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
